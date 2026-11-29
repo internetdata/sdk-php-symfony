@@ -165,6 +165,45 @@ final class ListenerTest extends TestCase
         self::assertSame('{"why":"AT"}', $response?->getContent());
     }
 
+    // The free plan's answer leaves out `company` and `abuse`, which read as empty objects: a condition
+    // inside either never matches there and is warned about by the object's name, and the same
+    // condition refuses an address whose paid answer carries the company.
+    public function testACompanyConditionOnAnAnswerWithoutItNeverMatches(): void
+    {
+        $condition = ['company' => ['type' => 'hosting']];
+        $warnings = [];
+        $listener = self::listener(new MwOptions(
+            client: self::client(self::serving(Stub::answer(self::PUBLIC_IP))),
+            ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+            blockCondition: $condition,
+            onWarn: function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+        ));
+        $request = self::request();
+        self::assertNull(self::dispatch($listener, $request));
+        $result = InternetDataListener::lookup($request)?->result;
+        self::assertSame('', $result?->company->name);
+        self::assertSame('', $result->abuse->email);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('blockCondition names company,', $warnings[0]);
+
+        $paid = Stub::answer(self::PUBLIC_IP, [
+            'company' => ['name' => 'M247 LTD Vienna Infrastructure', 'domain' => 'm247.ro', 'type' => 'hosting'],
+        ]);
+        $warnings = [];
+        $blocking = self::listener(new MwOptions(
+            client: self::client(self::serving($paid)),
+            ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+            blockCondition: $condition,
+            onWarn: function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+        ));
+        self::assertSame(403, self::dispatch($blocking, self::request())?->getStatusCode());
+        self::assertSame([], $warnings);
+    }
+
     public function testASubRequestIsNotClassifiedAgain(): void
     {
         $stub = self::serving(Stub::answer(self::PUBLIC_IP));
