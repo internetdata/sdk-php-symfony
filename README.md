@@ -15,7 +15,7 @@ composer require internetdata/symfony
 
 Requires PHP 8.2 or newer and Symfony 6.4, 7 or 8.
 
-Without an API key a lookup is on Unlimited, the free plan: the country, the network and the company behind the address, Tor, relay and anycast space, with no daily or monthly cap. Every lookup your app makes comes from your server's one address, though, so a busy site will see bursts refused. A paid plan answers every field, VPN, the proxy flags, hosting, CDN, bots, carrier and satellite space, the service flags, the network's type and the city among them; create a key in the [console](https://app.internetdata.io). A free account tries every field.
+A lookup needs no key to try, and answers the basics: the country and the network behind the address, Tor, relay and anycast space. The company behind the address and its abuse contact are not among them: they come with a free key's full answers or a paid plan, and read empty without a key. Every lookup your app makes comes from your server's one address, though, so a busy site will see bursts refused, and its lookups without a key used up for the day. A free key answers every field on its organization's first lookups each UTC day, then the basics, and a paid plan answers every field, VPN, the proxy flags, hosting, CDN, bots, carrier and satellite space, the service flags, the network's type and the city among them; create a key in the [console](https://app.internetdata.io).
 
 Register the bundle and configure it:
 
@@ -135,13 +135,13 @@ Beyond a few million distinct visitors a day, stop calling the API per request: 
 
 ## Absent is not false
 
-Unlimited, with a key or without one, leaves out `isVpn`, `isHosting`, `isCdn`, the four proxy flags, `isBot`, `isCarrier`, `isSatellite` and the service flags, the detail behind them, and the paid members inside `location`, `asn`, `company` and `abuse`, such as `location->city` and `asn->type`. A property your plan does not include is `null`, which means "not in your plan" rather than "checked, and no". The eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent` are plain booleans and read `false` there, and `asn->type` is a plain string and reads `''`, though a condition naming one is still warned about.
+The basics, which a lookup without a key answers and so does a free key's past its organization's full answers for the day, leave out `company` and `abuse`, `isVpn`, `isHosting`, `isCdn`, the four proxy flags, `isBot`, `isCarrier`, `isSatellite` and the service flags, the detail behind them, and the paid members inside `location` and `asn`, such as `location->city` and `asn->type`. A property your plan does not include is `null`, which means "not in your plan" rather than "checked, and no". The eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent` are plain booleans and read `false` there, `asn->type` is a plain string and reads `''`, and `company` and `abuse` are plain objects whose `name` and `domain`, or `email`, read `''`, though a condition naming one is still warned about.
 
 ```php
 $lookup->result->isVpn ?? false   // when you only want the flag
 ```
 
-A `block_condition` naming a member your plan does not serve, `location.city` or `asn.type` on Unlimited included, can never match, so the middleware warns, once each time the application boots, instead of failing silently. Set `on_missing_field` to `throw` to make it an error.
+A `block_condition` naming a member your plan does not serve, `location.city` or `asn.type` with the basics included, can never match, so the middleware warns, once each time the application boots, instead of failing silently. A term inside `company` or `abuse` is reported by that object's name, `company`. Set `on_missing_field` to `throw` to make it an error.
 
 ## Other Libraries
 
