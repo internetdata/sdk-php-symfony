@@ -15,7 +15,7 @@ composer require internetdata/symfony
 
 Requires PHP 8.2 or newer and Symfony 6.4, 7 or 8.
 
-A lookup needs no key to try, and answers the basics: the country and the network behind the address, Tor, relay and anycast space. The company behind the address and its abuse contact are not among them: they come with a free key's full answers or a paid plan, and read empty without a key. Every lookup your app makes comes from your server's one address, though, so a busy site will see bursts refused, and its lookups without a key used up for the day. A free key answers every field on its organization's first lookups each UTC day, then the basics, and a paid plan answers every field, VPN, the proxy flags, hosting, CDN, bots, carrier and satellite space, the service flags, the network's type and the city among them; create a key in the [console](https://app.internetdata.io).
+A lookup needs no key to try, and answers the basics: the country and the network behind the address, Tor, relay and anycast space. The company behind the address and its abuse contact are not among them: they come with a free key's full answers or a paid plan, and read `null` without a key. Every lookup your app makes comes from your server's one address, though, so a busy site will see bursts refused, and its lookups without a key used up for the day. A free key answers every field on its organization's first lookups each UTC day, then a lookup is `quota_exceeded` with the basics, and a paid plan answers every field, VPN, the proxy flags, hosting, CDN, bots, carrier and satellite space, the service flags, the network's type and the city among them; create a key in the [console](https://app.internetdata.io).
 
 Register the bundle and configure it:
 
@@ -113,6 +113,8 @@ If the address resolves to a private one, the middleware says so once each time 
 
 The request is let through, and the reason is on the answer's `error`. Our outage should not become yours, so a network failure, a rate limit or a rejected key all fail open. Set `fail_closed` to block instead. Private addresses are answered locally and never fail, so this will not lock you out in development.
 
+A key past its organization's allowance, a free key's full lookups for the UTC day or a paid key's quota and overage cap, gets the basics with `cap_reached` true, and the SDK raises that as `quota_exceeded`, so for the listener it is a failed lookup too: the request is let through with nothing attached, and the lookup's `error` is an `InternetData\CapReachedException` whose `result` still has the basics. The error is logged once a minute, naming `quota_exceeded`, to PHP's error log, so a site that fails open on it still hears of it. `fail_closed` refuses the request.
+
 ## Cost and latency
 
 Answers are cached for an hour in your app's `cache.app` pool, keyed by a hash of your API key and the visitor's address, so a returning visitor costs nothing even under PHP-FPM, where the application is built afresh for every request. Private addresses never leave the process. A lookup is one request to our API, bounded at 2.5 seconds by default and not retried: on a request path, failing open quickly beats holding a visitor while we try again.
@@ -135,10 +137,11 @@ Beyond a few million distinct visitors a day, stop calling the API per request: 
 
 ## Absent is not false
 
-The basics, which a lookup without a key answers and so does a free key's past its organization's full answers for the day, leave out `company` and `abuse`, `isVpn`, `isHosting`, `isCdn`, the four proxy flags, `isBot`, `isCarrier`, `isSatellite` and the service flags, the detail behind them, and the paid members inside `location` and `asn`, such as `location->city` and `asn->type`. A property your plan does not include is `null`, which means "not in your plan" rather than "checked, and no". The eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent` are plain booleans and read `false` there, `asn->type` is a plain string and reads `''`, and `company` and `abuse` are plain objects whose `name` and `domain`, or `email`, read `''`, though a condition naming one is still warned about.
+The basics, which a lookup without a key answers and so does a free key's past its organization's full answers for the day, leave out `company` and `abuse`, `isVpn`, `isHosting`, `isCdn`, the four proxy flags, `isBot`, `isCarrier`, `isSatellite` and the service flags, the detail behind them, and the paid members inside `location` and `asn`, such as `location->city` and `asn->type`. A property your plan does not include is `null`, which means "not in your plan" rather than "checked, and no". That holds for the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, for `asn->type`, and for `company` and `abuse` too: each reads `null` when the answer leaves it out, never `false`, `''` or an empty object, and a condition naming one is warned about.
 
 ```php
 $lookup->result->isVpn ?? false   // when you only want the flag
+$lookup->result->company?->name   // null with the basics, never ''
 ```
 
 A `block_condition` naming a member your plan does not serve, `location.city` or `asn.type` with the basics included, can never match, so the middleware warns, once each time the application boots, instead of failing silently. A term inside `company` or `abuse` is reported by that object's name, `company`. Set `on_missing_field` to `throw` to make it an error.

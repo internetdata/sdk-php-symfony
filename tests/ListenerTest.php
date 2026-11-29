@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace InternetData\Symfony\Tests;
 
+use InternetData\CapReachedException;
 use InternetData\Client;
+use InternetData\ErrorKind;
 use InternetData\Middleware\Core;
 use InternetData\Middleware\Options as MwOptions;
 use InternetData\Options;
@@ -165,7 +167,7 @@ final class ListenerTest extends TestCase
         self::assertSame('{"why":"AT"}', $response?->getContent());
     }
 
-    // The free plan's answer leaves out `company` and `abuse`, which read as empty objects: a condition
+    // The free plan's answer leaves out `company` and `abuse`, which read null: a condition
     // inside either never matches there and is warned about by the object's name, and the same
     // condition refuses an address whose paid answer carries the company.
     public function testACompanyConditionOnAnAnswerWithoutItNeverMatches(): void
@@ -183,8 +185,8 @@ final class ListenerTest extends TestCase
         $request = self::request();
         self::assertNull(self::dispatch($listener, $request));
         $result = InternetDataListener::lookup($request)?->result;
-        self::assertSame('', $result?->company->name);
-        self::assertSame('', $result->abuse->email);
+        self::assertNull($result?->company);
+        self::assertNull($result->abuse);
         self::assertCount(1, $warnings);
         self::assertStringContainsString('blockCondition names company,', $warnings[0]);
 
@@ -236,6 +238,53 @@ final class ListenerTest extends TestCase
         $request = self::request();
         self::assertNull(self::dispatch($listener, $request));
         self::assertNotNull(InternetDataListener::lookup($request)?->error);
+    }
+
+    // The corpus's `capped` case, through the listener: a capped lookup is a failed one, so the request
+    // goes on with nothing attached (or is refused under failClosed), and one error naming quota_exceeded
+    // is logged a minute however many requests fail open.
+    public function testACappedLookupFailsOpenAttachesNothingAndLogsOnceAMinute(): void
+    {
+        $capped = self::corpus()['capped'];
+        self::assertSame(
+            [false, 'next', 'refuse', ['level' => 'error', 'names' => 'quota_exceeded', 'atMostPerSeconds' => 60]],
+            [$capped['expect']['attached'], $capped['expect']['failOpen'], $capped['expect']['failClosed'], $capped['expect']['log']],
+            'the corpus says what this test asserts',
+        );
+        $body = json_decode(
+            (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
+            false,
+            512,
+            JSON_THROW_ON_ERROR
+        )->middleware->capped->body;
+        $logged = [];
+        $options = static function (bool $closed) use ($body, &$logged): MwOptions {
+            return new MwOptions(
+                client: self::client(self::serving($body)),
+                ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+                blockCondition: ['location' => ['country' => 'AT']],
+                failClosed: $closed,
+                onError: function (string $m) use (&$logged): void {
+                    $logged[] = $m;
+                },
+            );
+        };
+
+        $open = self::listener($options(false));
+        for ($i = 0; $i < 4; $i++) {
+            $request = self::request();
+            self::assertNull(self::dispatch($open, $request), 'fails open');
+            $lookup = InternetDataListener::lookup($request);
+            self::assertNull($lookup?->result, 'nothing is attached');
+            self::assertInstanceOf(CapReachedException::class, $lookup->error);
+            self::assertSame(ErrorKind::QuotaExceeded, $lookup->error->kind);
+            self::assertTrue($lookup->error->result->capReached, 'the error still carries the basics');
+        }
+        self::assertCount(1, $logged, 'one error a minute');
+        self::assertStringContainsString('quota_exceeded', $logged[0]);
+
+        $closed = self::listener($options(true));
+        self::assertSame(403, self::dispatch($closed, self::request())?->getStatusCode(), 'failClosed refuses');
     }
 
     public function testAForgedXForwardedForIsIgnoredByDefault(): void
