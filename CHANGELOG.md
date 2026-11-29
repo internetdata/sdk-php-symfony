@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.4 - 2026-11-29
+
+### Features
+
+- Require internetdata/internetdata 2.21.0: an answer without the company and abuse contact reads ([`962be62`](https://github.com/internetdata/sdk-php-symfony/commit/962be62f8ff8cff26eda5b895adf84f0afcf260d))
+
+### Fixes
+
+- README: what a lookup without a key answers ([`df67190`](https://github.com/internetdata/sdk-php-symfony/commit/df67190653ef80d5430774de8147f83ee9bc19cc))
+
 ## 1.1.3 - 2026-11-28
 
 ### Features
