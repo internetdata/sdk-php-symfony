@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Require internetdata/internetdata 3.0.0: a capped lookup fails open and is logged, an absent member reads null ([`f9d2153`](https://github.com/internetdata/sdk-php-symfony/commit/f9d2153dc62edfec9d0676fd46c6eaf049355ce4))
+
 ## 1.1.4 - 2026-11-29
 
 ### Features
