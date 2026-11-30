@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.1 - 2026-11-30
+
+### Features
+
+- Require internetdata/internetdata 3.1.0: a vocabulary value the API adds reads as served ([`c5eca79`](https://github.com/internetdata/sdk-php-symfony/commit/c5eca79400ed459ffe7e1f57c9c37b96b4e863d5))
+
 ## 2.0.0 - 2026-11-29
 
 ### Breaking changes
