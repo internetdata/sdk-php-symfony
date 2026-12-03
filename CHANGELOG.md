@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.2 - 2026-12-03
+
+### Features
+
+- Require internetdata 3.2.0: reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company ([`2e56d60`](https://github.com/internetdata/sdk-php-symfony/commit/2e56d60e799c58b84e4b7c258b746f9362311b6f))
+
 ## 2.0.1 - 2026-11-30
 
 ### Features
