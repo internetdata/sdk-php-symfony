@@ -22,10 +22,22 @@ final class Selectors
     {
         return self::$bound ??= new CoreSelectors(
             static fn (Request $request): RequestView => new RequestView(
-                header: static fn (string $name): ?string => $request->headers->get($name),
+                header: static fn (string $name): ?string => self::joined($request, $name),
                 frameworkIp: static fn (): ?string => $request->getClientIp(),
             )
         );
+    }
+
+    /**
+     * A header's every line as one list, joined with `, ` (RFC 9110 section 5.3), where
+     * `HeaderBag::get()` returns the first line alone: a runtime that hands the framework
+     * each line of a repeated `X-Forwarded-For` as its own value would otherwise count hops
+     * from the caller's line.
+     */
+    private static function joined(Request $request, string $name): ?string
+    {
+        $lines = array_filter($request->headers->all($name), static fn (?string $line): bool => $line !== null);
+        return $lines === [] ? null : implode(', ', $lines);
     }
 
     /**
