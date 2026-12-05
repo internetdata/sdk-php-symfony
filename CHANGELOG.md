@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.3 - 2026-12-05
+
+### Features
+
+- Require internetdata 3.3.0: isIspproxy and ispproxy ([`721beef`](https://github.com/internetdata/sdk-php-symfony/commit/721beef75c46ac5f129fd8889c5ce8470b75d5bd))
+
+### Fixes
+
+- Read every X-Forwarded-For line as one list ([`af7795f`](https://github.com/internetdata/sdk-php-symfony/commit/af7795f94eef16bdca8debd7e73aa751bcd851d0))
+- Docs: a free key answers the basics on its quota ([`da5dc98`](https://github.com/internetdata/sdk-php-symfony/commit/da5dc98d0c8bb6441c1859bf20e9db90ffe52d8e))
+
 ## 2.0.2 - 2026-12-03
 
 ### Features
