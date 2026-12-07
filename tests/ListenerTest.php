@@ -287,6 +287,50 @@ final class ListenerTest extends TestCase
         self::assertSame(403, self::dispatch($closed, self::request())?->getStatusCode(), 'failClosed refuses');
     }
 
+    /**
+     * The corpus's `quotaSpent` case, through the middleware: a key past its quota is refused with a `429`
+     * and no answer, so the request goes on with nothing attached (or is refused under failClosed), and
+     * one error naming quota_exceeded is logged a minute however many requests fail open.
+     */
+    public function testASpentQuotaFailsOpenAttachesNothingAndLogsOnceAMinute(): void
+    {
+        $spent = self::corpus()['quotaSpent'];
+        self::assertSame(
+            [429, [], ['level' => 'error', 'names' => 'quota_exceeded', 'atMostPerSeconds' => 60]],
+            [$spent['status'], $spent['headers'], $spent['expect']['log']],
+            'the corpus says what this test asserts',
+        );
+        $logged = [];
+        $options = static function (bool $closed) use ($spent, &$logged): MwOptions {
+            $stub = new Stub(Stub::lookups([self::PUBLIC_IP => [
+                'status' => $spent['status'], 'headers' => $spent['headers'], 'body' => $spent['body'],
+            ]]));
+            return new MwOptions(
+                client: new Client(new Options(cache: false, retries: 3, httpClient: $stub->client)),
+                ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+                blockCondition: self::toIdiom($spent['condition']),
+                failClosed: $closed,
+                onError: function (string $m) use (&$logged): void {
+                    $logged[] = $m;
+                },
+            );
+        };
+
+        $open = self::listener($options(false));
+        for ($i = 0; $i < 4; $i++) {
+            $request = self::request();
+            self::assertNull(self::dispatch($open, $request), 'fails open');
+            $lookup = InternetDataListener::lookup($request);
+            self::assertNull($lookup?->result, 'nothing is attached');
+            self::assertSame(ErrorKind::QuotaExceeded, $lookup?->error?->kind);
+        }
+        self::assertCount(1, $logged, 'one error a minute');
+        self::assertStringContainsString('quota_exceeded', $logged[0]);
+
+        $closed = self::listener($options(true));
+        self::assertSame(403, self::dispatch($closed, self::request())?->getStatusCode(), 'failClosed refuses');
+    }
+
     public function testAForgedXForwardedForIsIgnoredByDefault(): void
     {
         $stub = self::serving(Stub::answer(self::PUBLIC_IP));

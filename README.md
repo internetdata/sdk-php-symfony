@@ -113,7 +113,7 @@ If the address resolves to a private one, the middleware says so once each time 
 
 The request is let through, and the reason is on the answer's `error`. Our outage should not become yours, so a network failure, a rate limit or a rejected key all fail open. Set `fail_closed` to block instead. Private addresses are answered locally and never fail, so this will not lock you out in development.
 
-A key past its organization's quota gets a `429` without `Retry-After`, which the SDK raises as `quota_exceeded`, so for the listener it is a failed lookup too: the request is let through with nothing attached, and the lookup's `error` says so. `fail_closed` refuses the request. An answer that carries `cap_reached` true (none does today) is raised as `InternetData\CapReachedException`, whose `result` is that answer, and it is logged once a minute, naming `quota_exceeded`, to PHP's error log.
+A key past its organization's quota gets a `429` without `Retry-After`, which the SDK raises as `quota_exceeded`, so for the listener it is a failed lookup too: the request is let through with nothing attached, and the lookup's `error` says so. `fail_closed` refuses the request. The listener logs it at error level, naming `quota_exceeded`, at most once a minute, to PHP's error log. An answer that carries `cap_reached` true (none does today) is raised as `InternetData\CapReachedException`, whose `result` is that answer, and fails the same way.
 
 ## Cost and latency
 
