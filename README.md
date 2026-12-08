@@ -87,7 +87,7 @@ internetdata:
     block_condition: { isHosting: true }
 ```
 
-With it on, a condition can also refuse a forged crawler: `{ userAgent: { verdict: spoofed } }`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the framework's cache pool (`cache_pool`) so the bound holds under PHP-FPM too (with it set to `false`, only within one process): past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Only an answer with every field, on a paid plan, carries the verdict, and `bot` is a paid member too, so a free key gets no bot pass and nothing is let through by it; the bundle warns once when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
+With it on, a condition can also refuse a forged crawler: `{ userAgent: { verdict: spoofed } }`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the framework's cache pool (`cache_pool`) so the bound holds under PHP-FPM too (with it set to `false`, only within one process): past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Only an answer with every field, on a paid plan, carries the verdict, and `bot` is a paid member too, so a free key gets no bot pass and nothing is let through by it; the bundle warns, at most once an hour, when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
 
 ## Where the client address comes from
 
@@ -107,13 +107,13 @@ A callable cannot live in YAML, so a header NAME is the config key. Anything mor
 
 `\InternetData\Symfony\Selectors::xff()` reads `X-Forwarded-For` directly, and `Selectors::xff(1)` counts one trusted hop from the right. Be aware that the left-most entry is whatever the caller sent, because proxies append to that header, so it is only trustworthy when an edge you control overwrites it. Both are for a replaced listener service; prefer `framework.trusted_proxies`.
 
-If the address resolves to a private one, the middleware says so once each time the application boots, which under PHP-FPM is every request. That is expected locally and is the signal to fix your configuration anywhere else.
+If the address resolves to a private one, the middleware says so, at most once an hour across requests through the cache pool (`cache_pool`; once per request with it set to `false`, which under PHP-FPM is every request). That is expected locally and is the signal to fix your configuration anywhere else.
 
 ## When a lookup fails
 
 The request is let through, and the reason is on the answer's `error`. Our outage should not become yours, so a network failure, a rate limit or a rejected key all fail open. Set `fail_closed` to block instead. Private addresses are answered locally and never fail, so this will not lock you out in development.
 
-A key past its organization's quota gets a `429` without `Retry-After`, which the SDK raises as `quota_exceeded`, so for the listener it is a failed lookup too: the request is let through with nothing attached, and the lookup's `error` says so. `fail_closed` refuses the request. The listener logs it at error level, naming `quota_exceeded`, at most once a minute, to PHP's error log. An answer that carries `cap_reached` true (none does today) is raised as `InternetData\CapReachedException`, whose `result` is that answer, and fails the same way.
+A key past its organization's quota gets a `429` without `Retry-After`, which the SDK raises as `quota_exceeded`, so for the listener it is a failed lookup too: the request is let through with nothing attached, and the lookup's `error` says so. `fail_closed` refuses the request. The listener logs it at error level, naming `quota_exceeded`, at most once a minute across requests, to PHP's error log. The minute is held in the cache pool (`cache_pool`: `cache.app` unless you name another), since PHP-FPM builds the container for every request; with `cache_pool` set to `false` it is per request. An answer that carries `cap_reached` true (none does today) is raised as `InternetData\CapReachedException`, whose `result` is that answer, and fails the same way.
 
 ## Cost and latency
 
@@ -144,7 +144,7 @@ $lookup->result->isVpn ?? false   // when you only want the flag
 $lookup->result->company?->name   // null on the free plan, never ''
 ```
 
-A `block_condition` naming a member your plan does not serve, such as `location.city` or `asn.type` on the free plan, can never match, so the middleware warns, once each time the application boots, instead of failing silently. A term inside `company` or `abuse` is reported by that object's name, `company`. Set `on_missing_field` to `throw` to make it an error.
+A `block_condition` naming a member your plan does not serve, such as `location.city` or `asn.type` on the free plan, can never match, so the middleware warns, at most once an hour across requests through the cache pool (`cache_pool`; once per request with it set to `false`), instead of failing silently. A term inside `company` or `abuse` is reported by that object's name, `company`. Set `on_missing_field` to `throw` to make it an error.
 
 ## Other Libraries
 

@@ -51,7 +51,9 @@ final class InternetDataBundle extends AbstractBundle
                 // The cache pool answers are kept in between requests: under
                 // PHP-FPM the client, and a cache of its own, lasts one request.
                 // Unset, `cache.app` where FrameworkBundle defines it; false keeps
-                // them in the client alone.
+                // them in the client alone. It also holds the once-a-minute error
+                // log and the once-an-hour warnings across requests, which false
+                // holds per request.
                 ->scalarNode('cache_pool')->defaultNull()->end()
                 ->arrayNode('skip_paths')
                     ->scalarPrototype()
