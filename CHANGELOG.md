@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.5 - 2026-12-08
+
+### Fixes
+
+- Require internetdata 3.4.1: allowBots sends the User-Agent of 36 more named crawlers ([`3d7dceb`](https://github.com/internetdata/sdk-php-symfony/commit/3d7dcebea565fc012f075f71a3df04dde64fd21e))
+- Warnings are given once an hour across requests: README, config and a test ([`2bcaee5`](https://github.com/internetdata/sdk-php-symfony/commit/2bcaee54ac95a9cb57584cd6f0af0cc003cc5400))
+
 ## 2.0.4 - 2026-12-07
 
 ### Features
