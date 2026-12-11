@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.6 - 2026-12-11
+
+### Features
+
+- Require internetdata 3.5.0: ip_ranges.domains and a range's domain, and 9 more named crawlers ([`f311619`](https://github.com/internetdata/sdk-php-symfony/commit/f311619f121310db08f65f619f75ac95624b8e6d))
+
 ## 2.0.5 - 2026-12-08
 
 ### Fixes
