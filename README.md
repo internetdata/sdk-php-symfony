@@ -103,6 +103,8 @@ internetdata:
     client_ip_header: CF-Connecting-IP
 ```
 
+That header is read from every connection, whatever your proxy settings, so name it only when your edge is the one way in: let only its published address ranges reach the app, or have your own proxy drop the header from every other connection. Otherwise a visitor who reaches the app directly picks the address that gets looked up.
+
 A callable cannot live in YAML, so a header NAME is the config key. Anything more exotic, a chain depth or your own logic, means replacing the `internetdata.listener` service, which is Symfony's own answer rather than a config key we would have to keep inventing.
 
 `\InternetData\Symfony\Selectors::xff()` reads `X-Forwarded-For` directly, and `Selectors::xff(1)` counts one trusted hop from the right. Be aware that the left-most entry is whatever the caller sent, because proxies append to that header, so it is only trustworthy when an edge you control overwrites it. Both are for a replaced listener service; prefer `framework.trusted_proxies`.
