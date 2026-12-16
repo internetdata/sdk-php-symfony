@@ -491,6 +491,54 @@ final class ListenerTest extends TestCase
         self::assertFalse(InternetDataListener::lookup($request)?->result->isBot);
     }
 
+    // IP Place is a paid answer's: a configured `isPlace` or `place.category` condition refuses a place's
+    // address from a public visitor, with its point served or null, and lets another category, an empty row
+    // and a visitor outside it through.
+    public function testAConfiguredPlaceConditionRefusesAPlacesAddressAndLetsAnotherThrough(): void
+    {
+        $listener = function (array $condition, array $answer): array {
+            $builder = new ContainerBuilder();
+            $builder->setParameter('kernel.environment', 'test');
+            $builder->setParameter('kernel.build_dir', sys_get_temp_dir());
+            (new InternetDataBundle())->getContainerExtension()->load([['block_condition' => $condition]], $builder);
+            $builder->register('test.client', Client::class)->setSynthetic(true)->setPublic(true);
+            $builder->getDefinition('internetdata.listener')->getArgument(0)->getArgument(0)
+                ->replaceArgument(0, new Reference('test.client'));
+            $builder->compile();
+            $stub = self::serving($answer);
+            $builder->set('test.client', self::client($stub));
+            return [$builder->get('internetdata.listener'), $stub];
+        };
+        $airport = ['category' => 'airport', 'name' => 'Heathrow Airport', 'city' => 'West Drayton', 'country' => 'GB',
+            'iata' => 'LHR', 'confidence' => 'high'];
+
+        foreach ([[...$airport, 'latitude' => 51.4775, 'longitude' => -0.46139],
+            [...$airport, 'latitude' => null, 'longitude' => null]] as $place) {
+            foreach ([['isPlace' => true], ['place' => ['category' => 'airport']]] as $condition) {
+                [$blocked, $stub] = $listener($condition, Stub::answer('37.218.227.5', ['is_place' => true, 'place' => $place]));
+                self::assertSame(
+                    403,
+                    self::dispatch($blocked, self::request(ip: '37.218.227.5'))?->getStatusCode(),
+                    json_encode($condition),
+                );
+                self::assertSame(['/37.218.227.5'], $stub->calls);
+            }
+        }
+
+        [$hotel] = $listener(['place' => ['category' => 'hotel']], Stub::answer('37.218.227.5', ['is_place' => true, 'place' => $airport]));
+        self::assertNull(self::dispatch($hotel, self::request(ip: '37.218.227.5')));
+
+        [$person, $personStub] = $listener(
+            ['isPlace' => true],
+            Stub::answer(self::PUBLIC_IP, ['is_place' => false, 'place' => new \stdClass()]),
+        );
+        $request = self::request(ip: self::PUBLIC_IP);
+        self::assertNull(self::dispatch($person, $request));
+        self::assertSame(['/' . self::PUBLIC_IP], $personStub->calls);
+        self::assertFalse(InternetDataListener::lookup($request)?->result->isPlace);
+        self::assertTrue(InternetDataListener::lookup($request)?->result->place?->isEmpty());
+    }
+
     /**
      * `skip_paths` as `config/packages/internetdata.yaml` gives it: a matching path is
      * never looked up and carries no answer, and any other path still is.

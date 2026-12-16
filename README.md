@@ -66,6 +66,8 @@ A condition is written in the shape of a `Result`, and only the members you name
 block_condition: { isAnycast: true }                                       # anycast space
 block_condition: { asn: { type: hosting } }                                # the network's type
 block_condition: { isBot: true }                                           # crawlers, monitors and scanners
+block_condition: { place: { category: airport } }                          # an airport's network, on a paid plan that includes it
+block_condition: { isPlace: true }                                         # any place's network, on a paid plan
 block_condition: [{ isSatellite: true }, { isCarrier: true }]              # satellite and mobile carrier space
 block_condition: [{ isHosting: true }, { isCdn: true }]                    # traffic from servers, not people
 block_condition: [{ isVpn: true }, { isTor: true }, { isResproxy: true }]  # anonymity: a list is OR
@@ -139,7 +141,7 @@ Beyond a few million distinct visitors a day, stop calling the API per request: 
 
 ## Absent is not false
 
-The free plan's answer leaves out `company` and `abuse`, `isVpn`, `isHosting`, `isCdn`, the four proxy flags, `isBot`, `isCarrier`, `isSatellite` and the service flags, the detail behind them, and the paid members inside `location` and `asn`, such as `location->city` and `asn->type`. A property your plan does not include is `null`, which means "not in your plan" rather than "checked, and no". That holds for the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, for `asn->type`, and for `company` and `abuse` too: each reads `null` when the answer leaves it out, never `false`, `''` or an empty object, and a condition naming one is warned about.
+The free plan's answer leaves out `company` and `abuse`, `isVpn`, `isHosting`, `isCdn`, the four proxy flags, `isBot`, `isCarrier`, `isSatellite`, the service flags and `isPlace`, the detail behind them (`place` too), and the paid members inside `location` and `asn`, such as `location->city` and `asn->type`. A property your plan does not include is `null`, which means "not in your plan" rather than "checked, and no". That holds for the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, for `asn->type`, and for `company` and `abuse` too: each reads `null` when the answer leaves it out, never `false`, `''` or an empty object, and a condition naming one is warned about.
 
 ```php
 $lookup->result->isVpn ?? false   // when you only want the flag
