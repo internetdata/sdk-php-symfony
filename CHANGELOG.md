@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.7 - 2026-12-16
+
+### Features
+
+- Require internetdata 3.6.0: IP Place's isPlace and place, and 9 more named crawlers ([`307cd3d`](https://github.com/internetdata/sdk-php-symfony/commit/307cd3d98e55abc88b7f825d4d51da5c1c96f92a))
+
 ## 2.0.6 - 2026-12-11
 
 ### Features
