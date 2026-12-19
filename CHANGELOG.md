@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.8 - 2026-12-19
+
+### Fixes
+
+- Require internetdata 3.6.1: guzzle and psr7 past their security fixes, and 13 more named crawlers ([`bfdda49`](https://github.com/internetdata/sdk-php-symfony/commit/bfdda49dd514704707efd14a9e3c2936776b3401))
+
 ## 2.0.7 - 2026-12-16
 
 ### Features
