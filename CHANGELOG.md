@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.9 - 2026-12-21
+
+### Fixes
+
+- Require internetdata 3.6.2: a NaN bound is refused when built, and 12 more named crawlers ([`b082645`](https://github.com/internetdata/sdk-php-symfony/commit/b082645079684c72b0a2ef9c502b42649a6e7800))
+
 ## 2.0.8 - 2026-12-19
 
 ### Fixes
