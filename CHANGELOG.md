@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.10 - 2026-12-23
+
+### Fixes
+
+- Require internetdata 3.6.3: the middleware warns once of a non-public client address, whatever the address ([`0541909`](https://github.com/internetdata/sdk-php-symfony/commit/05419096eb14df4ee1e2a603d5e3c35e12173d45))
+- README: an address using no key has its own quota too ([`92e30bf`](https://github.com/internetdata/sdk-php-symfony/commit/92e30bf8814eab53efc22f576c631f2ea691cb24))
+
 ## 2.0.9 - 2026-12-21
 
 ### Fixes
