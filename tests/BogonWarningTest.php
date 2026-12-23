@@ -34,24 +34,12 @@ final class BogonWarningTest extends TestCase
 
     private Stub $stub;
 
-    private string $log = '';
-
-    private string|false $errorLog = false;
-
     protected function setUp(): void
     {
         $this->pool = new ArrayAdapter();
         $this->stub = new Stub(Stub::lookups([
             self::PUBLIC_IP => ['status' => 200, 'body' => Stub::answer(self::PUBLIC_IP)],
         ]));
-        $this->log = (string) tempnam(sys_get_temp_dir(), 'internetdata-symfony-log-');
-        $this->errorLog = ini_set('error_log', $this->log);
-    }
-
-    protected function tearDown(): void
-    {
-        ini_set('error_log', (string) $this->errorLog);
-        @unlink($this->log);
     }
 
     /** @return array<string, mixed> */
@@ -97,37 +85,51 @@ final class BogonWarningTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
     }
 
-    /** @return list<string> What the listener wrote to PHP's error log. */
-    private function logged(): array
+    /**
+     * What the listener writes to PHP's error log while `$run` runs. Pointed at a file from the test's
+     * own body, since PHPUnit moves the log for each test after `setUp`.
+     *
+     * @param callable(): void $run
+     * @return list<string>
+     */
+    private function logged(callable $run): array
     {
-        return array_values(array_filter(
-            explode("\n", (string) file_get_contents($this->log)),
-            static fn (string $line): bool => str_contains($line, '[internetdata]'),
-        ));
+        $log = (string) tempnam(sys_get_temp_dir(), 'internetdata-symfony-log-');
+        $previous = ini_set('error_log', $log);
+        try {
+            $run();
+            return array_values(array_filter(
+                explode("\n", (string) file_get_contents($log)),
+                static fn (string $line): bool => str_contains($line, '[internetdata]'),
+            ));
+        } finally {
+            ini_set('error_log', $previous === false ? '' : $previous);
+            @unlink($log);
+        }
     }
 
     public function testEveryNonPublicAddressIsOneWarningAndAWarningOfAnotherKindStillComesOut(): void
     {
         $case = self::corpus();
-        foreach ($case['ips'] as $ip) {
-            $this->visit($ip);
-        }
-        self::assertSame([], $this->stub->calls);
-        self::assertCount($case['warnings'], $this->logged(), $case['why']);
-
-        $this->visit(self::PUBLIC_IP);
-        $this->visit(self::PUBLIC_IP);
-        $lines = $this->logged();
-        self::assertCount($case['warnings'] + 1, $lines);
+        $lines = $this->logged(function () use ($case): void {
+            foreach ($case['ips'] as $ip) {
+                $this->visit($ip);
+            }
+            self::assertSame([], $this->stub->calls);
+            $this->visit(self::PUBLIC_IP);
+            $this->visit(self::PUBLIC_IP);
+        });
+        self::assertCount($case['warnings'] + 1, $lines, $case['why']);
+        self::assertStringContainsString('not a public address', $lines[0]);
         self::assertStringContainsString('isHosting', $lines[$case['warnings']]);
     }
 
     public function testAZonedAddressIsNamedWithoutItsZone(): void
     {
         $zoned = self::corpus()['zoned'];
-        $this->visit($zoned['ip']);
-
-        $lines = $this->logged();
+        $lines = $this->logged(function () use ($zoned): void {
+            $this->visit($zoned['ip']);
+        });
         self::assertCount(1, $lines);
         self::assertStringContainsString("as {$zoned['names']}, which is not a public address", $lines[0]);
         self::assertStringNotContainsString('%', $lines[0]);
