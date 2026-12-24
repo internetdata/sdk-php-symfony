@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.13 - 2026-12-24
+
+### Features
+
+- Require internetdata 3.8.0: a lookup says when a crawler's agent was withheld ([`ab19340`](https://github.com/internetdata/sdk-php-symfony/commit/ab19340157f8e24e4298e1468d425d031f77a414))
+
+### Fixes
+
+- Refuse an onBlocked that cannot be called when the listener is built ([`fbc7157`](https://github.com/internetdata/sdk-php-symfony/commit/fbc7157bf92eda329b3d6469bd68f0747a465e25))
+
 ## 2.0.12 - 2026-12-24
 
 ### Fixes
