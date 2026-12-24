@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.12 - 2026-12-24
+
+### Fixes
+
+- Require internetdata/internetdata 3.7.1: the device poll sends no extra request at its deadline, and a signal no longer cuts its wait short ([`e4ee0f2`](https://github.com/internetdata/sdk-php-symfony/commit/e4ee0f249d4d2b32317cefa45bbc75b42838f41d))
+
 ## 2.0.11 - 2026-12-24
 
 ### Features
