@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.11 - 2026-12-24
+
+### Features
+
+- Require internetdata 3.7.0: a refused key and a failed lookup are logged, and a long User-Agent no longer gets past a block ([`43099b0`](https://github.com/internetdata/sdk-php-symfony/commit/43099b094414a52e1520c4c552b75ce1af5a1926))
+
+### Fixes
+
+- Refuse at cache:clear a block_condition that constrains nothing ([`9c5b118`](https://github.com/internetdata/sdk-php-symfony/commit/9c5b1182b78e83fcbdba81dbf9e97fd4b3caa402))
+
 ## 2.0.10 - 2026-12-23
 
 ### Fixes
