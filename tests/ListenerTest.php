@@ -167,6 +167,49 @@ final class ListenerTest extends TestCase
         self::assertSame('{"why":"AT"}', $response?->getContent());
     }
 
+    public function testAnOnBlockedThatCannotBeCalledIsRefusedWhenBuilt(): void
+    {
+        $core = new Core(new MwOptions(client: new Client(new Options())), Selectors::default());
+        $given = ['App\\Missing', 'App\\Missing::refuse', [Refusals::class, 'missing'], new \stdClass(), false];
+        foreach ($given as $onBlocked) {
+            try {
+                new InternetDataListener($core, $onBlocked);
+                self::fail(var_export($onBlocked, true) . ' was taken as onBlocked');
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('on_blocked must be callable', $e->getMessage());
+            }
+        }
+    }
+
+    // The shapes an app can hand the listener service it defines itself, as the container resolves them.
+    public function testEveryFormOfCallableOnBlockedAnswersTheRefusal(): void
+    {
+        $forms = [
+            'an invokable service' => new Reference('test.refusals'),
+            'a method on a service' => [new Reference('test.refusals'), 'answer'],
+            'a static method' => [Refusals::class, 'answerStatically'],
+            'a static method as a string' => Refusals::class . '::answerStatically',
+        ];
+        foreach ($forms as $why => $onBlocked) {
+            $builder = new ContainerBuilder();
+            $builder->register('test.refusals', Refusals::class);
+            $builder->register('test.core', Core::class)->setSynthetic(true)->setPublic(true);
+            $builder->register('test.listener', InternetDataListener::class)
+                ->setArguments([new Reference('test.core'), $onBlocked])
+                ->setPublic(true);
+            $builder->compile();
+            $builder->set('test.core', new Core(new MwOptions(
+                client: self::client(self::serving(Stub::answer(self::PUBLIC_IP))),
+                ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+                blockCondition: ['location' => ['country' => 'AT']],
+            ), Selectors::default()));
+
+            $response = self::dispatch($builder->get('test.listener'), self::request());
+
+            self::assertSame(451, $response?->getStatusCode(), $why);
+        }
+    }
+
     // The free plan's answer leaves out `company` and `abuse`, which read null: a condition
     // inside either never matches there and is warned about by the object's name, and the same
     // condition refuses an address whose paid answer carries the company.
@@ -711,5 +754,24 @@ final class ListenerTest extends TestCase
             }
             self::assertTrue($refused, "{$case['name']}: {$case['why']}");
         }
+    }
+}
+
+/** An `onBlocked` in each shape PHP can call. */
+final class Refusals
+{
+    public function __invoke(): Response
+    {
+        return new Response('no', 451);
+    }
+
+    public function answer(): Response
+    {
+        return new Response('no', 451);
+    }
+
+    public static function answerStatically(): Response
+    {
+        return new Response('no', 451);
     }
 }

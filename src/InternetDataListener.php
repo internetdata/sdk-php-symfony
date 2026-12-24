@@ -27,8 +27,15 @@ final class InternetDataListener implements EventSubscriberInterface
 {
     public const ATTRIBUTE = 'internetdata';
 
+    /** @throws \InvalidArgumentException When `$onBlocked` is given and cannot be called. */
     public function __construct(private readonly Core $core, private readonly mixed $onBlocked = null)
     {
+        // Refused here, since one that cannot be called raises on every request it should refuse.
+        if ($onBlocked !== null && !is_callable($onBlocked)) {
+            throw new \InvalidArgumentException(
+                'internetdata: on_blocked must be callable, got ' . get_debug_type($onBlocked)
+            );
+        }
     }
 
     /** @return array<string, array{0: string, 1: int}> */
