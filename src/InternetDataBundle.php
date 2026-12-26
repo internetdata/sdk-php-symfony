@@ -74,21 +74,23 @@ final class InternetDataBundle extends AbstractBundle
     {
         self::assertCondition($config['block_condition'] ?? null);
 
+        // No value is cast here: one read from an environment variable is a placeholder
+        // string until a request, which cast to 0 (no time limit) or to true.
         $options = new Definition(Options::class);
         $options->setArguments([
             null,
             $config['api_key'] ?? null,
             $config['base_url'] ?? null,
-            (float) ($config['timeout'] ?? 2.5),
-            (int) ($config['retries'] ?? 0),
+            $config['timeout'],
+            $config['retries'],
             null,
             $config['block_condition'] ?? null,
-            (bool) ($config['fail_closed'] ?? false),
-            (string) ($config['on_missing_field'] ?? 'warn'),
+            $config['fail_closed'],
+            $config['on_missing_field'],
             self::skip($config['skip_paths'] ?? []),
             null,
             self::store($config['cache_pool'] ?? null),
-            (bool) ($config['allow_bots'] ?? false),
+            $config['allow_bots'],
         ]);
 
         $header = $config['client_ip_header'] ?? null;
