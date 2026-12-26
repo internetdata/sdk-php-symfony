@@ -8,6 +8,7 @@ use InternetData\Middleware\Options;
 use InternetData\Symfony\InternetDataBundle;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
@@ -52,6 +53,18 @@ final class EnvSettingsTest extends TestCase
         self::assertSame(2, $options->retries);
         self::assertTrue($options->failClosed);
         self::assertTrue($options->allowBots);
+    }
+
+    public function testANegativeTimeoutOrRetryCountIsRefusedAtCompile(): void
+    {
+        foreach (['timeout', 'retries'] as $setting) {
+            try {
+                self::options([$setting => -1]);
+                self::fail("a {$setting} of -1 compiled");
+            } catch (InvalidConfigurationException $e) {
+                self::assertStringContainsString("internetdata.{$setting}", $e->getMessage());
+            }
+        }
     }
 
     /** @param array<string, mixed> $config */
