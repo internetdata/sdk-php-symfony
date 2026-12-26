@@ -103,6 +103,31 @@ internetdata:
 
 With it on, a condition can also refuse a forged crawler: `{ userAgent: { verdict: spoofed } }`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the framework's cache pool (`cache_pool`) so the bound holds under PHP-FPM too (with it set to `false`, only within one process): past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Only an answer on a paid plan that includes it carries the verdict, and `bot` is a paid member too, so a key on a plan without it gets no bot pass and nothing is let through by it; the bundle warns, at most once an hour, when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
 
+`$lookup->agentWithheld` is `true` where a crawler's agent was not sent: past those four, or because its name came after the 1,024 bytes an agent is cut to. No verdict comes back for such a request, so a condition on the verdict cannot match it. To refuse a forged crawler there too, add this listener, which runs right after the bundle's:
+
+```php
+namespace App\EventListener;
+
+use InternetData\Symfony\InternetDataListener;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\KernelEvents;
+
+// The bundle's listener runs at priority 33, so 32 comes just after it.
+#[AsEventListener(event: KernelEvents::REQUEST, priority: 32)]
+final class RefuseUnverifiedCrawlers
+{
+    public function __invoke(RequestEvent $event): void
+    {
+        $lookup = InternetDataListener::lookup($event->getRequest());
+        if ($lookup?->agentWithheld && $lookup->result !== null && $lookup->result->bot?->verified !== true) {
+            $event->setResponse(new JsonResponse(['error' => 'access denied'], 403));
+        }
+    }
+}
+```
+
 ## Where the client address comes from
 
 This is the setting that decides whether any of the above works, and it is the one thing only you can get right.
