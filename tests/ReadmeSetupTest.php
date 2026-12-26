@@ -35,6 +35,7 @@ final class ReadmeSetupTest extends TestCase
         self::$dir = sys_get_temp_dir() . '/internetdata-symfony-' . bin2hex(random_bytes(6));
         mkdir(self::$dir);
         file_put_contents(self::$dir . '/answer.json', json_encode(Stub::answer(self::PUBLIC_IP)));
+        file_put_contents(self::$dir . '/wrong-base.json', json_encode(self::wrongBaseUrlCase()['body']));
         self::$port = random_int(20000, 60000);
         self::$server = proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, __DIR__ . '/fake-api.php'],
@@ -99,8 +100,38 @@ final class ReadmeSetupTest extends TestCase
         self::setVariable(null);
     }
 
+    /** @return array{status: int, body: array<string, string>} The shared case for a mistaken base URL. */
+    private static function wrongBaseUrlCase(): array
+    {
+        $data = json_decode((string) file_get_contents(__DIR__ . '/../testdata/testdata.json'), true);
+        $cases = array_column($data['middleware']['failedLookups']['cases'], null, 'name');
+        return $cases['wrong-base-url'];
+    }
+
+    public function testABaseUrlThatAnswers404IsSaidOnceAtErrorLevel(): void
+    {
+        self::setVariable(self::KEY);
+        $log = self::$dir . '/error.log';
+        $previous = ini_set('error_log', $log);
+        try {
+            $asked = self::visit('/wrong-base', visits: 2);
+        } finally {
+            ini_set('error_log', $previous === false ? '' : $previous);
+        }
+
+        self::assertSame(array_fill(0, 2, '/wrong-base/' . self::PUBLIC_IP), array_column($asked, 'path'));
+        $said = (string) file_get_contents($log);
+        self::assertSame(1, substr_count($said, '[internetdata] error:'), $said);
+        foreach (['bad_request', '404', 'base URL'] as $named) {
+            self::assertStringContainsString($named, $said);
+        }
+        foreach (['wrong-base', '127.0.0.1', self::PUBLIC_IP, 'not found', self::KEY] as $kept) {
+            self::assertStringNotContainsString($kept, $said);
+        }
+    }
+
     /** @return list<array{path: string, authorization: ?string}> */
-    private static function visit(): array
+    private static function visit(string $under = '', int $visits = 1): array
     {
         @unlink(self::$dir . '/requests.jsonl');
         $builder = new ContainerBuilder();
@@ -109,7 +140,7 @@ final class ReadmeSetupTest extends TestCase
         // Only what a test needs on top of the README: where the API is.
         (new InternetDataBundle())->getContainerExtension()->load([[
             'api_key' => self::readmeApiKey(),
-            'base_url' => 'http://127.0.0.1:' . self::$port,
+            'base_url' => 'http://127.0.0.1:' . self::$port . $under,
             'cache_pool' => false,
         ]], $builder);
         // A kernel's dumped container reads each `%env()%` when the service is built;
@@ -125,9 +156,11 @@ final class ReadmeSetupTest extends TestCase
             }
         };
         // A public visitor: a private address is answered without asking the API.
-        $event = new RequestEvent($kernel, new Request(server: ['REMOTE_ADDR' => self::PUBLIC_IP]), HttpKernelInterface::MAIN_REQUEST);
-        $listener->onKernelRequest($event);
-        self::assertNull($event->getResponse(), 'the visitor was refused');
+        for ($i = 0; $i < $visits; $i++) {
+            $event = new RequestEvent($kernel, new Request(server: ['REMOTE_ADDR' => self::PUBLIC_IP]), HttpKernelInterface::MAIN_REQUEST);
+            $listener->onKernelRequest($event);
+            self::assertNull($event->getResponse(), 'the visitor was refused');
+        }
 
         $log = (string) @file_get_contents(self::$dir . '/requests.jsonl');
         return array_map(

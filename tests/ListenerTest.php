@@ -268,6 +268,10 @@ final class ListenerTest extends TestCase
         // Every forward() and ESI fragment is a sub-request for the SAME visitor, so
         // classifying one would multiply the cost of a single page view.
         self::assertSame([], $stub->calls);
+
+        // The main request is classified, so the sub-request was passed over on purpose.
+        $listener->onKernelRequest(new RequestEvent($kernel, self::request(), HttpKernelInterface::MAIN_REQUEST));
+        self::assertCount(1, $stub->calls);
     }
 
     // The corpus's `failedLookups`, through the listener: the request goes on with nothing attached (or
