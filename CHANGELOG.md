@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.14 - 2026-12-26
+
+### Features
+
+- Require internetdata 3.9.0: a base URL that answers 404 is logged, and secrets stay out of errors ([`d3fba58`](https://github.com/internetdata/sdk-php-symfony/commit/d3fba58936ad6142254d175ba713bee44f95f546))
+
+### Fixes
+
+- Keep a setting read from the environment: timeout, retries, fail_closed and allow_bots ([`d994f7d`](https://github.com/internetdata/sdk-php-symfony/commit/d994f7df46dd016ed07350853e153a9b09a38be1))
+- Refuse a negative timeout or retries when the container is built ([`8278faa`](https://github.com/internetdata/sdk-php-symfony/commit/8278faa4af47719ef2fc39fa2b95cb389ca62ae0))
+
 ## 2.0.13 - 2026-12-24
 
 ### Features
