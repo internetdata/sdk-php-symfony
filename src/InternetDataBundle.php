@@ -82,16 +82,16 @@ final class InternetDataBundle extends AbstractBundle
             null,
             $config['api_key'] ?? null,
             $config['base_url'] ?? null,
-            $config['timeout'],
-            $config['retries'],
+            $config['timeout'] ?? 2.5,
+            $config['retries'] ?? 0,
             null,
             $config['block_condition'] ?? null,
-            $config['fail_closed'],
-            $config['on_missing_field'],
+            $config['fail_closed'] ?? false,
+            $config['on_missing_field'] ?? 'warn',
             self::skip($config['skip_paths'] ?? []),
             null,
             self::store($config['cache_pool'] ?? null),
-            $config['allow_bots'],
+            $config['allow_bots'] ?? false,
         ]);
 
         $header = $config['client_ip_header'] ?? null;
