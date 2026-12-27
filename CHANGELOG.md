@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.15 - 2026-12-27
+
+### Fixes
+
+- Require internetdata 3.9.1: a base URL that cannot be used is refused ([`d1d3d59`](https://github.com/internetdata/sdk-php-symfony/commit/d1d3d59e066b179f917042b314929642b0116f4a))
+
 ## 2.0.14 - 2026-12-26
 
 ### Features
