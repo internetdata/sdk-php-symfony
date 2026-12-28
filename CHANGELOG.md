@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.16 - 2026-12-28
+
+### Features
+
+- Require internetdata 3.10.0: a proxy's match, and more unusable base URLs refused ([`916e28d`](https://github.com/internetdata/sdk-php-symfony/commit/916e28d6fc1393380c85a88f4890720efa637dff))
+
 ## 2.0.15 - 2026-12-27
 
 ### Fixes
