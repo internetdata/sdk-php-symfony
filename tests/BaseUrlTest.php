@@ -55,6 +55,7 @@ final class BaseUrlTest extends TestCase
         return [
             'in the config' => [self::UNUSABLE],
             'from the environment' => ['%env(INTERNETDATA_TEST_BASE_URL)%'],
+            'an address with a trailing dot' => ['https://127.0.0.1.'],
         ];
     }
 
