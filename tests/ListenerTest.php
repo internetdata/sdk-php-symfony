@@ -13,6 +13,7 @@ use InternetData\Options;
 use InternetData\Symfony\InternetDataBundle;
 use InternetData\Symfony\InternetDataListener;
 use InternetData\Symfony\Selectors;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
@@ -461,6 +462,56 @@ final class ListenerTest extends TestCase
         $forged = self::request(['X-Forwarded-For' => self::PUBLIC_IP]);
         self::dispatch($viaSelector, $forged);
         self::assertSame(self::PUBLIC_IP, InternetDataListener::lookup($forged)?->ip);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function writtenWithAPort(): array
+    {
+        return [
+            'IPv4' => ['45.83.91.1:51234', '45.83.91.1'],
+            'IPv6' => ['[2001:4860:4860::8888]:443', '2001:4860:4860::8888'],
+        ];
+    }
+
+    // A proxy may write the visitor's address with its port, as Azure's gateways do.
+    #[DataProvider('writtenWithAPort')]
+    public function testAnAddressWrittenWithItsPortIsRefusedThroughXff(string $written, string $asked): void
+    {
+        $stub = self::serving(Stub::answer($asked, ['is_vpn' => true]));
+        $listener = self::listener(new MwOptions(
+            client: self::client($stub),
+            ipSelector: Selectors::xff(),
+            blockCondition: ['isVpn' => true],
+        ));
+        $request = self::request(['X-Forwarded-For' => $written]);
+
+        self::assertSame(403, self::dispatch($listener, $request)?->getStatusCode());
+        self::assertSame(["/{$asked}"], $stub->calls);
+        self::assertSame($asked, InternetDataListener::lookup($request)?->ip);
+    }
+
+    // Symfony's accessor takes the port off a trusted proxy's entry itself, so the default selector
+    // is handed none.
+    #[DataProvider('writtenWithAPort')]
+    public function testTheDefaultSelectorBehindATrustedProxyReadsNoPort(string $written, string $asked): void
+    {
+        $proxies = Request::getTrustedProxies();
+        $headers = Request::getTrustedHeaderSet();
+        Request::setTrustedProxies(['127.0.0.1'], Request::HEADER_X_FORWARDED_FOR);
+        try {
+            $stub = self::serving(Stub::answer($asked, ['is_vpn' => true]));
+            $listener = self::listener(new MwOptions(
+                client: self::client($stub),
+                blockCondition: ['isVpn' => true],
+            ));
+            $request = self::request(['X-Forwarded-For' => $written]);
+
+            self::assertSame($asked, (Selectors::default())($request));
+            self::assertSame(403, self::dispatch($listener, $request)?->getStatusCode());
+            self::assertSame(["/{$asked}"], $stub->calls);
+        } finally {
+            Request::setTrustedProxies($proxies, $headers);
+        }
     }
 
     // RFC 9110 section 5.3: repeated header lines are one list. A runtime that hands the framework each
