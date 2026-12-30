@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.18 - 2026-12-30
+
+### Fixes
+
+- Require internetdata 3.10.2: any @ past a base URL's host refused, no key in JSON ([`ee4dad7`](https://github.com/internetdata/sdk-php-symfony/commit/ee4dad7200265025fb76b4d146cf6e9617cd3eea))
+
 ## 2.0.17 - 2026-12-29
 
 ### Fixes
