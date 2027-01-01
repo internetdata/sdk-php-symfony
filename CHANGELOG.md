@@ -8,6 +8,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 - Require internetdata 3.10.3 to reject ambiguous base URLs ([`5e50f27`](https://github.com/internetdata/sdk-php-symfony/commit/5e50f2789d64eed514b9dcc874d36425380c3a8c))
 - Use the defaults for a null timeout or retry count in Symfony ([`45990a4`](https://github.com/internetdata/sdk-php-symfony/commit/45990a4d7174265447420bbebed058d0f7846eaf))
+- Keep a block condition loaded from the environment in a list ([`92f0472`](https://github.com/internetdata/sdk-php-symfony/commit/92f04723dd8a2ad7c08d9cbab8a89ed90029a238))
 
 ## 2.0.18 - 2026-12-30
 
