@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.19 - 2027-01-01
+
+### Fixes
+
+- Require internetdata 3.10.3 to reject ambiguous base URLs ([`5e50f27`](https://github.com/internetdata/sdk-php-symfony/commit/5e50f2789d64eed514b9dcc874d36425380c3a8c))
+- Use the defaults for a null timeout or retry count in Symfony ([`45990a4`](https://github.com/internetdata/sdk-php-symfony/commit/45990a4d7174265447420bbebed058d0f7846eaf))
+
 ## 2.0.18 - 2026-12-30
 
 ### Fixes
