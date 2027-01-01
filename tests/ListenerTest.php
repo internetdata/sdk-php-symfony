@@ -517,6 +517,61 @@ final class ListenerTest extends TestCase
         }
     }
 
+    public static function forwardedChains(): iterable
+    {
+        $chain = self::corpus()['shortForwardedFor'];
+        foreach ($chain['cases'] as $case) {
+            yield "depth {$case['depth']}" => [$chain['peer'], $chain['header'], $case];
+        }
+        yield 'missing header' => [$chain['peer'], null, $chain['missing']];
+    }
+
+    /** @param array{depth:int, asked:string, warnings:int} $case */
+    #[DataProvider('forwardedChains')]
+    public function testShortForwardedChainsUseTheConnectionEvenWhenEveryProxyIsTrusted(
+        string $peer,
+        ?string $header,
+        array $case,
+    ): void {
+        $proxies = Request::getTrustedProxies();
+        $headers = Request::getTrustedHeaderSet();
+        Request::setTrustedProxies(['0.0.0.0/0', '::/0'], Request::HEADER_X_FORWARDED_FOR);
+        try {
+            $asked = $case['asked'];
+            $stub = self::serving(Stub::answer($asked));
+            $warnings = [];
+            $listener = self::listener(new MwOptions(
+                client: self::client($stub),
+                ipSelector: Selectors::xff($case['depth']),
+                blockCondition: ['location' => ['country' => 'AT']],
+                onWarn: static function (string $message) use (&$warnings): void {
+                    $warnings[] = $message;
+                },
+            ));
+
+            for ($i = 0; $i < 2; $i++) {
+                $request = self::request($header === null ? [] : ['X-Forwarded-For' => $header], $peer);
+                if ($header !== null) {
+                    self::assertSame(explode(',', $header)[0], (Selectors::default())($request));
+                }
+                self::assertSame(403, self::dispatch($listener, $request)?->getStatusCode());
+                self::assertSame($asked, InternetDataListener::lookup($request)?->ip);
+            }
+            self::assertSame(["/{$asked}", "/{$asked}"], $stub->calls);
+            self::assertCount($case['warnings'], $warnings);
+            foreach ($warnings as $warning) {
+                self::assertStringContainsString('X-Forwarded-For', $warning);
+                self::assertStringContainsString('depth', $warning);
+                self::assertStringNotContainsString($peer, $warning);
+                foreach ($header === null ? [] : explode(',', $header) as $ip) {
+                    self::assertStringNotContainsString(trim($ip), $warning);
+                }
+            }
+        } finally {
+            Request::setTrustedProxies($proxies, $headers);
+        }
+    }
+
     // RFC 9110 section 5.3: repeated header lines are one list. A runtime that hands the framework each
     // line as its own value (RoadRunner, FrankenPHP) must not let the first, which the caller wrote,
     // stand in front of the proxy's: depth 1 is the last hop, 8.8.4.4, and a public address is

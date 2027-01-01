@@ -24,6 +24,7 @@ final class Selectors
             static fn (Request $request): RequestView => new RequestView(
                 header: static fn (string $name): ?string => self::joined($request, $name),
                 frameworkIp: static fn (): ?string => $request->getClientIp(),
+                connectionIp: static fn (): ?string => $request->server->get('REMOTE_ADDR'),
             )
         );
     }
@@ -56,9 +57,9 @@ final class Selectors
     /**
      * An address from `X-Forwarded-For`, ignoring the trusted-proxy configuration.
      *
-     * The LEFT-MOST entry (depth 0) is whatever the caller sent, because proxies
-     * append to this header. Prefer `trusted_proxies`; reach for this only when you
-     * cannot express your topology there.
+     * A visitor can supply the leftmost entry (depth 0). A positive depth counts
+     * from the right. When the header is missing or too short, the middleware
+     * uses the connection's REMOTE_ADDR and warns once.
      */
     public static function xff(int $depth = 0): callable
     {

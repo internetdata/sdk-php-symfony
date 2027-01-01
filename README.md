@@ -147,7 +147,9 @@ That header is read from every connection, whatever your proxy settings, so name
 
 A callable cannot live in YAML, so a header NAME is the config key. Anything more exotic, a chain depth or your own logic, means replacing the `internetdata.listener` service, which is Symfony's own answer rather than a config key we would have to keep inventing.
 
-`\InternetData\Symfony\Selectors::xff()` reads `X-Forwarded-For` directly, and `Selectors::xff(1)` counts one trusted hop from the right. Be aware that the left-most entry is whatever the caller sent, because proxies append to that header, so it is only trustworthy when an edge you control overwrites it. Both are for a replaced listener service; prefer `framework.trusted_proxies`.
+If you replace the listener service, `\InternetData\Symfony\Selectors::xff()` reads the leftmost address in `X-Forwarded-For`. A visitor can supply it unless your proxy overwrites the header. With one proxy, use `Selectors::xff(1)` to read the address your proxy saw.
+
+With more proxies, set `depth` to the number you run. Check it by opening your app through those proxies and counting the addresses in the header your app receives. A positive `depth` counts from the right. If the header is missing or too short, the listener looks up `REMOTE_ADDR` and warns once. If you set `depth` too high, that address may be your own proxy on every request. A rule that blocks hosting networks could then block everyone.
 
 If the address resolves to a private one, the middleware says so, at most once an hour across requests through the cache pool (`cache_pool`; once per request with it set to `false`, which under PHP-FPM is every request). That is expected locally and is the signal to fix your configuration anywhere else.
 
