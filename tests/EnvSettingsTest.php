@@ -19,7 +19,7 @@ final class EnvSettingsTest extends TestCase
 {
     protected function tearDown(): void
     {
-        foreach (['T', 'R', 'F', 'A'] as $name) {
+        foreach (['T', 'R', 'F', 'A', 'RULE'] as $name) {
             unset($_ENV["INTERNETDATA_TEST_{$name}"]);
             putenv("INTERNETDATA_TEST_{$name}");
         }
@@ -43,6 +43,15 @@ final class EnvSettingsTest extends TestCase
         self::assertSame(1, $options->retries);
         self::assertFalse($options->failClosed);
         self::assertFalse($options->allowBots);
+    }
+
+    public function testOneOfSeveralBlockConditionsCanComeFromTheEnvironment(): void
+    {
+        $_ENV['INTERNETDATA_TEST_RULE'] = '{"isVpn":true}';
+        $options = self::options([
+            'block_condition' => ['%env(json:INTERNETDATA_TEST_RULE)%', ['isTor' => true]],
+        ]);
+        self::assertSame([['isVpn' => true], ['isTor' => true]], $options->blockCondition);
     }
 
     public function testTheSameSettingsWrittenInTheConfigReachIt(): void
