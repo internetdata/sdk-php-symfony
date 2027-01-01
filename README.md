@@ -13,7 +13,7 @@ It looks up the visitor behind each request, where they are, which network they 
 composer require internetdata/symfony
 ```
 
-Requires PHP 8.2 or newer and Symfony 6.4, 7 or 8.
+Requires PHP 8.3 or newer and Symfony 6.4, 7 or 8.
 
 **Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-symfony) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`. Past the quota, each lookup is `quota_exceeded` until the quota resets. A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city and the services among them, at the volume you need ([pricing](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-symfony)).
 
@@ -157,7 +157,9 @@ The request is let through, and the reason is on the answer's `error`. Our outag
 
 Each is logged to PHP's error log, at most once a minute across requests through the cache pool (`cache_pool`). A key the API refuses, `unauthorized` or `forbidden`, is an error, since requests are not being checked until it is replaced. A network failure, a server error or a rate limit is a warning. A `bad_request` is not logged, since a visitor can cause one. With no `api_key`, lookups run on the small quota your server's own address has, with the basic fields alone, and the bundle warns of it when the listener is built.
 
-A key past its organization's quota gets a `429` without `Retry-After`, and so does an address using no key that is past its own quota. The SDK raises it as `quota_exceeded`, so for the listener it is a failed lookup too: the request is let through with nothing attached, and the lookup's `error` says so. `fail_closed` refuses the request. The listener logs it at error level, naming `quota_exceeded`, at most once a minute across requests, to PHP's error log. The minute is held in the cache pool (`cache_pool`: `cache.app` unless you name another), since PHP-FPM builds the container for every request; with `cache_pool` set to `false` it is per request. An answer that carries `cap_reached` true (none does today) is raised as `InternetData\CapReachedException`, whose `result` is that answer, and fails the same way.
+When your organization runs out of lookups, the API returns `429` without `Retry-After`. The same happens when your server runs out of keyless lookups. The request goes through with no result and a `quota_exceeded` error unless you set `fail_closed` to refuse it.
+
+The listener writes `quota_exceeded` to PHP's error log. The cache pool (`cache.app` by default) limits the message to once a minute across requests. If you set `cache_pool` to `false`, the limit applies to each listener instance. Under PHP-FPM that means once per request.
 
 ## Cost and latency
 
@@ -189,6 +191,14 @@ $lookup->result->company?->name   // null on the free plan, never ''
 ```
 
 A `block_condition` naming a member your plan does not serve, such as `location.city` or `asn.type` on the free plan, can never match, and neither can a misspelled limit such as `gtee` for `gte`, so the middleware warns, at most once an hour across requests through the cache pool (`cache_pool`; once per request with it set to `false`), instead of failing silently. A term inside `company` or `abuse` is reported by that object's name, `company`. Set `on_missing_field` to `throw` to make it an error.
+
+## Upgrading from 2.x
+
+Use PHP 8.3 or newer. This release requires [InternetData for PHP 4.0](https://github.com/internetdata/sdk-php#upgrading-from-3x). If you read options directly, change `$options->apiKey` to `$options->apiKey()` and `$options->baseUrl` to `$options->baseUrl()`. The SDK also uses methods for sign-in codes and tokens. This keeps those values out of framework dumps. Your own configuration and anything you log yourself can still show them.
+
+The SDK returns `DateTimeImmutable` for dates such as `firstSeen` and `lastSeen` on service details, AS prefixes and DNS records. To get the date as text, use `$detail->firstSeen?->format('Y-m-d')`. If you create an `Asn` yourself, pass `country` and `rpkiStatus` before the optional `type`.
+
+On a visitor lookup, replace `$result->hostedDomains` with `$result->reverseIp`. Handle a spent quota through `quota_exceeded`. The SDK no longer uses `capReached` or `CapReachedException`.
 
 ## Other Libraries
 

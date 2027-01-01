@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace InternetData\Symfony\Tests;
 
-use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\ErrorKind;
 use InternetData\Middleware\Core;
@@ -29,6 +28,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\VarDumper\Cloner\VarCloner;
+use Symfony\Component\VarDumper\Dumper\CliDumper;
 
 /**
  * The listener, driven with real Symfony request events, plus the shared corpus.
@@ -117,6 +118,26 @@ final class ListenerTest extends TestCase
         // every blocked request, and any router-priority listener would see one.
         $events = InternetDataListener::getSubscribedEvents();
         self::assertSame(['onKernelRequest', 33], $events[KernelEvents::REQUEST]);
+    }
+
+    public function testVarDumperHidesTheApiKeyAndCredentialsInTheBaseUrl(): void
+    {
+        $options = new MwOptions(
+            apiKey: 'example-key',
+            baseUrl: 'https://example-login:example-password@example.test',
+        );
+        $listener = self::listener($options);
+        $dumper = new CliDumper();
+        $dumper->setColors(false);
+        $dump = $dumper->dump((new VarCloner())->cloneVar([$options, $listener]), true);
+
+        self::assertStringContainsString('InternetDataListener', $dump);
+        self::assertStringContainsString('Options', $dump);
+        self::assertStringNotContainsString('example-key', $dump);
+        self::assertStringNotContainsString('example-login', $dump);
+        self::assertStringNotContainsString('example-password', $dump);
+        self::assertSame('example-key', $options->apiKey());
+        self::assertSame('https://example-login:example-password@example.test', $options->baseUrl());
     }
 
     public function testEnrichesTheRequestAndLeavesTheDecisionToTheApp(): void
@@ -353,51 +374,33 @@ final class ListenerTest extends TestCase
         self::assertNotNull(InternetDataListener::lookup($request)?->error);
     }
 
-    // The corpus's `capped` case, through the listener: a capped lookup is a failed one, so the request
-    // goes on with nothing attached (or is refused under failClosed), and one error naming quota_exceeded
-    // is logged a minute however many requests fail open.
-    public function testACappedLookupFailsOpenAttachesNothingAndLogsOnceAMinute(): void
+    public function testTheRetiredCapFlagDoesNotPreventBlocking(): void
     {
-        $capped = self::corpus()['capped'];
-        self::assertSame(
-            [false, 'next', 'refuse', ['level' => 'error', 'names' => 'quota_exceeded', 'atMostPerSeconds' => 60]],
-            [$capped['expect']['attached'], $capped['expect']['failOpen'], $capped['expect']['failClosed'], $capped['expect']['log']],
-            'the corpus says what this test asserts',
-        );
         $body = json_decode(
             (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
             false,
             512,
             JSON_THROW_ON_ERROR
         )->middleware->capped->body;
+        self::assertTrue($body->cap_reached);
+        $stub = self::serving($body);
         $logged = [];
-        $options = static function (bool $closed) use ($body, &$logged): MwOptions {
-            return new MwOptions(
-                client: self::client(self::serving($body)),
-                ipSelector: fn (Request $r): string => self::PUBLIC_IP,
-                blockCondition: ['location' => ['country' => 'AT']],
-                failClosed: $closed,
-                onError: function (string $m) use (&$logged): void {
-                    $logged[] = $m;
-                },
-            );
-        };
+        $listener = self::listener(new MwOptions(
+            client: self::client($stub),
+            blockCondition: ['location' => ['country' => 'AT']],
+            onError: static function (string $message) use (&$logged): void {
+                $logged[] = $message;
+            },
+        ));
+        $request = self::request(ip: $body->ip);
 
-        $open = self::listener($options(false));
-        for ($i = 0; $i < 4; $i++) {
-            $request = self::request();
-            self::assertNull(self::dispatch($open, $request), 'fails open');
-            $lookup = InternetDataListener::lookup($request);
-            self::assertNull($lookup?->result, 'nothing is attached');
-            self::assertInstanceOf(CapReachedException::class, $lookup->error);
-            self::assertSame(ErrorKind::QuotaExceeded, $lookup->error->kind);
-            self::assertTrue($lookup->error->result->capReached, 'the error still carries the basics');
-        }
-        self::assertCount(1, $logged, 'one error a minute');
-        self::assertStringContainsString('quota_exceeded', $logged[0]);
-
-        $closed = self::listener($options(true));
-        self::assertSame(403, self::dispatch($closed, self::request())?->getStatusCode(), 'failClosed refuses');
+        self::assertSame(403, self::dispatch($listener, $request)?->getStatusCode());
+        self::assertSame(["/{$body->ip}"], $stub->calls);
+        $lookup = InternetDataListener::lookup($request);
+        self::assertSame($body->ip, $lookup?->result?->ip);
+        self::assertFalse(property_exists($lookup->result, 'capReached'));
+        self::assertNull($lookup->error);
+        self::assertSame([], $logged);
     }
 
     /**
