@@ -33,8 +33,8 @@ final class InternetDataBundle extends AbstractBundle
                 ->scalarNode('api_key')->defaultNull()->end()
                 ->scalarNode('base_url')->defaultNull()->end()
                 // A negative one is refused here rather than on every request.
-                ->floatNode('timeout')->min(0)->defaultValue(2.5)->end()
-                ->integerNode('retries')->min(0)->defaultValue(0)->end()
+                ->floatNode('timeout')->min(0)->defaultValue(2.5)->treatNullLike(2.5)->end()
+                ->integerNode('retries')->min(0)->defaultValue(0)->treatNullLike(0)->end()
                 ->booleanNode('fail_closed')->defaultFalse()->end()
                 ->enumNode('on_missing_field')
                     ->values(['warn', 'throw', 'ignore'])->defaultValue('warn')->end()

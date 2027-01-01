@@ -55,6 +55,14 @@ final class EnvSettingsTest extends TestCase
         self::assertTrue($options->allowBots);
     }
 
+    // `timeout: ~` in the YAML: a setting left empty is unset.
+    public function testATimeoutOrRetryCountOfNullIsTheDefault(): void
+    {
+        $options = self::options(['timeout' => null, 'retries' => null]);
+
+        self::assertSame([2.5, 0], [$options->timeout, $options->retries]);
+    }
+
     public function testANegativeTimeoutOrRetryCountIsRefusedAtCompile(): void
     {
         foreach (['timeout', 'retries'] as $setting) {
