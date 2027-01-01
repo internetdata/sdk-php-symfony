@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 3.0.0 - 2027-01-01
+
+### Breaking changes
+
+- Require PHP 8.3 and InternetData 4.0 to hide keys in Symfony dumps ([`78a735b`](https://github.com/internetdata/sdk-php-symfony/commit/78a735b12cd97616c741cdbe4be6e5c5fd5816e1))
+
+Read `$options->apiKey()` and `$options->baseUrl()` with parentheses. The [PHP migration guide](https://github.com/internetdata/sdk-php#upgrading-from-3x) covers sign-in methods, date types and required AS fields. Use `reverseIp` for the domains on a visitor’s address. Handle `quota_exceeded` for a spent quota. The SDK no longer raises `CapReachedException`.
+
+- Use the connection address when X-Forwarded-For is too short ([`bbba490`](https://github.com/internetdata/sdk-php-symfony/commit/bbba49033d82eaf9b2be9ca8325288d59368716d))
+
+Before, the selector used the left-most address in the header, which a visitor can write. Now it uses the address the connection itself came from, which nobody can fake. If your `depth` is higher than the number of proxies you run, your app will look up its own proxy on every request, and a condition that blocks hosting networks could block everyone. To check your setting, open your app through all of your proxies and count the addresses in the `X-Forwarded-For` header it receives. That number is your `depth`. The middleware logs one warning when a header is shorter than `depth`.
+
 ## 2.0.19 - 2027-01-01
 
 ### Fixes
