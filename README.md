@@ -149,7 +149,9 @@ A callable cannot live in YAML, so a header NAME is the config key. Anything mor
 
 If you replace the listener service, `\InternetData\Symfony\Selectors::xff()` reads the leftmost address in `X-Forwarded-For`. A visitor can supply it unless your proxy overwrites the header. With one proxy, use `Selectors::xff(1)` to read the address your proxy saw.
 
-With more proxies, set `depth` to the number you run. Check it by opening your app through those proxies and counting the addresses in the header your app receives. A positive `depth` counts from the right. If the header is missing or too short, the listener looks up `REMOTE_ADDR` and warns once. If you set `depth` too high, that address may be your own proxy on every request. A rule that blocks hosting networks could then block everyone.
+Set `depth` to the number of entries your trusted proxies add. To check, send a request through all your proxies without supplying `X-Forwarded-For` yourself. Count the addresses in the header your app receives. A positive `depth` counts from the right.
+
+If the header is missing or shorter than `depth`, the listener looks up `REMOTE_ADDR` and warns once. Set `depth` too high and your app may look up its own proxy for every visitor. A rule that blocks hosting networks could then block everyone. If the header has enough entries, an excessive `depth` can select an address the visitor supplied without any warning.
 
 If the address resolves to a private one, the middleware says so, at most once an hour across requests through the cache pool (`cache_pool`; once per request with it set to `false`, which under PHP-FPM is every request). That is expected locally and is the signal to fix your configuration anywhere else.
 
